@@ -1,0 +1,11 @@
+package org.techhub.repository;
+
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import jakarta.transaction.Transaction;
+
+public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+    Optional<Transaction> findByIdempotencyKey(String key);
+}

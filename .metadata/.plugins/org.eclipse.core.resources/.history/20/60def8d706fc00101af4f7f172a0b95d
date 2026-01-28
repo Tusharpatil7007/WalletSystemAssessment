@@ -1,0 +1,5 @@
+package org.techhub.entity;
+
+public class Wallet {
+
+}

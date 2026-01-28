@@ -1,0 +1,77 @@
+package org.techhub.service;
+
+import org.apache.catalina.User;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.techhub.entity.Wallet;
+import org.techhub.repository.TransactionRepository;
+import org.techhub.repository.WalletRepository;
+
+import jakarta.transaction.Transaction;
+import jakarta.transaction.Transactional;
+
+@Service
+@Transactional
+public class WalletService {
+
+    @Autowired
+    WalletRepository walletRepo;
+
+    @Autowired
+    TransactionRepository txRepo;
+
+    public Wallet getWallet(User user) {
+        return walletRepo.findByUser(user).orElseThrow();
+    }
+
+    public Transaction addMoney(User user, Double amount, String key) {
+
+        if (txRepo.findByIdempotencyKey(key).isPresent())
+            return txRepo.findByIdempotencyKey(key).get();
+
+        Wallet wallet = getWallet(user);
+
+        wallet.setBalance(wallet.getBalance() + amount);
+
+        Transaction tx = new Transaction();
+        tx.setToWallet(wallet.getId());
+        tx.setAmount(amount);
+        tx.setType("ADD");
+        tx.setStatus("SUCCESS");
+        tx.setIdempotencyKey(key);
+        tx.setCreatedAt(LocalDateTime.now());
+
+        walletRepo.save(wallet);
+        return txRepo.save(tx);
+    }
+
+    public Transaction transfer(User sender, Long receiverWalletId, Double amount, String key) {
+
+        if (txRepo.findByIdempotencyKey(key).isPresent())
+            return txRepo.findByIdempotencyKey(key).get();
+
+        Wallet senderWallet = walletRepo.lockWallet(getWallet(sender).getId());
+        Wallet receiverWallet = walletRepo.lockWallet(receiverWalletId);
+
+        if (senderWallet.getBalance() < amount)
+            throw new RuntimeException("Insufficient balance");
+
+        senderWallet.setBalance(senderWallet.getBalance() - amount);
+        receiverWallet.setBalance(receiverWallet.getBalance() + amount);
+
+        Transaction tx = new Transaction();
+        tx.setFromWallet(senderWallet.getId());
+        tx.setToWallet(receiverWallet.getId());
+        tx.setAmount(amount);
+        tx.setType("TRANSFER");
+        tx.setStatus("SUCCESS");
+        tx.setIdempotencyKey(key);
+        tx.setCreatedAt(LocalDateTime.now());
+
+        walletRepo.save(senderWallet);
+        walletRepo.save(receiverWallet);
+
+        return txRepo.save(tx);
+    }
+}
+

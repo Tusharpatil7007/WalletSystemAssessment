@@ -1,0 +1,6 @@
+package org.techhub.repository;
+
+public interface UserReposityory extends JpaRepository<User, Long> {
+    Optional<User> findByEmail(String email);
+}
+
